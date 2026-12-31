@@ -23,6 +23,8 @@ button{font:inherit}
 .piece:focus-visible,.btn:focus-visible{outline:3px solid #fff;outline-offset:3px}.piece.selected{border:2px solid var(--gold);background:#2c3c55}.piece.used{opacity:.22;pointer-events:none}
 .shape{display:grid;gap:4px;justify-content:center;align-content:center;pointer-events:none}
 .mini,.empty{width:clamp(15px,4vw,20px);height:clamp(15px,4vw,20px)}.mini{border-radius:4px;box-shadow:inset 0 2px 2px #ffffff40,inset 0 -2px 2px #0002}
+.drag-ghost{position:fixed;z-index:20;pointer-events:none;transform:translateX(-50%);filter:drop-shadow(0 8px 12px #0009);opacity:.96}
+.drag-ghost .shape{gap:3px}.drag-ghost .mini,.drag-ghost .empty{width:var(--drag-cell);height:var(--drag-cell)}.drag-ghost .mini{border-radius:5px;outline:1px solid #ffffff55}
 .hint{text-align:center;color:#aebbd0;font-size:12px;line-height:1.7;margin:12px 5px 5px}
 .actions{display:flex;gap:9px;margin-top:12px}.btn{border:0;border-radius:13px;padding:12px 14px;font-weight:800;font-size:14px;color:#162033;background:linear-gradient(135deg,#ffe08b,#f4b942);flex:1;box-shadow:0 4px 0 #9d6a20;touch-action:manipulation;cursor:pointer}.btn.secondary{color:#e7edf8;background:#2b3c57;box-shadow:0 4px 0 #142033;border:1px solid #455b7b}.btn:disabled{opacity:.45;cursor:not-allowed}
 #toast{text-align:center;min-height:22px;margin:10px 0 0;color:#ffdc89;font-size:13px}
@@ -55,7 +57,7 @@ button{font:inherit}
   [[1,0],[1,1],[0,2],[1,2]],[[0,0],[1,0],[1,1],[2,1]],[[1,0],[0,1],[1,1],[2,1]],
   [[0,0],[1,0],[2,0],[1,1],[1,2]],[[0,0],[0,1],[0,2],[1,1],[2,1]]
  ];
- let grid,score=0,lines=0,best=loadBest(),pieces=[],selected=-1,gameOver=false,undoState=null;
+ let grid,score=0,lines=0,best=loadBest(),pieces=[],selected=-1,gameOver=false,undoState=null,drag=null,dragGhost=null;
  const board=document.getElementById('board'),pieceBox=document.getElementById('pieces'),$=id=>document.getElementById(id);
  function loadBest(){try{return Math.max(0,Number(localStorage.getItem('block_best'))||0)}catch{return 0}}
  function saveBest(){try{localStorage.setItem('block_best',String(best))}catch{$('toast').textContent='تعذّر حفظ أفضل نتيجة على هذا الجهاز.'}}
@@ -79,10 +81,36 @@ button{font:inherit}
    const shape=document.createElement('div');shape.className='shape';shape.style.gridTemplateColumns=`repeat(${maxX},auto)`;
    for(let y=0;y<maxY;y++)for(let x=0;x<maxX;x++){const block=document.createElement('div');if(p.shape.some(([a,b])=>a===x&&b===y)){block.className='mini';block.style.background=p.color}else block.className='empty';shape.appendChild(block)}
    holder.appendChild(shape);
-   holder.addEventListener('pointerdown',e=>{if(p.used||gameOver)return;e.preventDefault();selected=i;renderPieces();$('toast').textContent='اسحب القطعة إلى اللوحة، أو المس خانة لوضعها';});
+   holder.addEventListener('pointerdown',e=>{if(p.used||gameOver)return;e.preventDefault();selected=i;drag={index:i,pointerId:e.pointerId,startX:e.clientX,startY:e.clientY,moved:false};dragGhost=createDragGhost(p);moveDragGhost(e);renderPieces();$('toast').textContent='اسحب القطعة إلى اللوحة — تظهر فوق إصبعك';});
    holder.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();if(!p.used&&!gameOver){selected=i;renderPieces();$('toast').textContent='اختر خانة على اللوحة لوضع القطعة'}}});
    pieceBox.appendChild(holder)
   })
+ }
+ function createDragGhost(piece){
+  const ghost=document.createElement('div');ghost.className='drag-ghost';ghost.setAttribute('aria-hidden','true');
+  const maxX=Math.max(...piece.shape.map(([x])=>x))+1,maxY=Math.max(...piece.shape.map(([,y])=>y))+1;
+  const shape=document.createElement('div');shape.className='shape';shape.style.gridTemplateColumns=`repeat(${maxX},auto)`;
+  for(let y=0;y<maxY;y++)for(let x=0;x<maxX;x++){const block=document.createElement('div');if(piece.shape.some(([a,b])=>a===x&&b===y)){block.className='mini';block.style.background=piece.color}else block.className='empty';shape.appendChild(block)}
+  ghost.appendChild(shape);document.body.appendChild(ghost);
+  const boardCell=board.getBoundingClientRect().width/N;ghost.style.setProperty('--drag-cell',`${Math.max(17,Math.min(30,boardCell*.72))}px`);
+  return ghost
+ }
+ function moveDragGhost(e){
+  if(!dragGhost)return;
+  const rect=dragGhost.getBoundingClientRect(),half=rect.width/2;
+  const left=Math.max(half+8,Math.min(window.innerWidth-half-8,e.clientX));
+  dragGhost.style.left=`${left}px`;
+  dragGhost.style.top=`${Math.max(8,e.clientY-rect.height-30)}px`
+ }
+ function finishDrag(e,cancelled=false){
+  if(!drag||e.pointerId!==drag.pointerId)return;
+  const active=drag;drag=null;dragGhost?.remove();dragGhost=null;
+  if(cancelled){selected=-1;renderBoard();renderPieces();return}
+  if(active.moved){
+   const pos=boardPos(e);
+   if(pos)place(active.index,pos[0],pos[1]);
+   selected=-1;renderBoard();renderPieces()
+  }else renderPieces()
  }
  function canPlace(shape,x,y){return shape.every(([dx,dy])=>x+dx>=0&&x+dx<N&&y+dy>=0&&y+dy<N&&!grid[y+dy][x+dx])}
  function rememberMove(){undoState={grid:grid.map(row=>row.slice()),score,lines,pieces:pieces.map(p=>({...p,shape:p.shape.map(c=>c.slice())}))};$('undo').disabled=false}
@@ -116,9 +144,12 @@ button{font:inherit}
   const x=style.direction==='rtl'?N-1-visualX:visualX;
   return[x,y]
  }
- board.addEventListener('pointermove',e=>{if(selected<0||gameOver)return;const pos=boardPos(e);if(!pos){renderBoard();return}const[x,y]=pos,p=pieces[selected];renderBoard({cells:p.shape.map(([a,b])=>[x+a,y+b]),valid:canPlace(p.shape,x,y),color:p.color})});
- board.addEventListener('pointerup',e=>{if(selected<0||gameOver)return;const pos=boardPos(e);if(!pos)return;const index=selected;if(place(index,pos[0],pos[1]))selected=-1;renderPieces()});
+ board.addEventListener('pointermove',e=>{if(selected<0||gameOver||drag)return;const pos=boardPos(e);if(!pos){renderBoard();return}const[x,y]=pos,p=pieces[selected];renderBoard({cells:p.shape.map(([a,b])=>[x+a,y+b]),valid:canPlace(p.shape,x,y),color:p.color})});
+ board.addEventListener('pointerup',e=>{if(drag||selected<0||gameOver)return;const pos=boardPos(e);if(!pos)return;const index=selected;if(place(index,pos[0],pos[1]))selected=-1;renderPieces()});
  board.addEventListener('pointerleave',()=>{if(selected<0)renderBoard()});
+ window.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.pointerId)return;if(Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)>5)drag.moved=true;moveDragGhost(e);const pos=boardPos(e);if(!pos){renderBoard();return}const p=pieces[drag.index],[x,y]=pos;renderBoard({cells:p.shape.map(([a,b])=>[x+a,y+b]),valid:canPlace(p.shape,x,y),color:p.color})});
+ window.addEventListener('pointerup',e=>finishDrag(e));
+ window.addEventListener('pointercancel',e=>finishDrag(e,true));
  board.addEventListener('click',e=>{if(selected<0||gameOver)return;const cell=e.target.closest('.cell');if(!cell)return;const index=selected;if(place(index,Number(cell.dataset.x),Number(cell.dataset.y)))selected=-1;renderPieces()});
  $('undo').onclick=()=>{if(!undoState)return;grid=undoState.grid.map(row=>row.slice());score=undoState.score;lines=undoState.lines;pieces=undoState.pieces.map(p=>({...p,shape:p.shape.map(c=>c.slice())}));undoState=null;selected=-1;$('undo').disabled=true;gameOver=false;$('over').style.display='none';updateStats();renderBoard();renderPieces();$('toast').textContent='تم التراجع عن آخر حركة.'};
  $('newGame').onclick=()=>{if(confirm('بدء لعبة جديدة؟ ستبدأ النتيجة من الصفر.'))init()};
