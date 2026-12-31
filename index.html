@@ -33,9 +33,15 @@ body::before{content:"";position:fixed;inset:-20%;pointer-events:none;background
 #toast{height:20px;text-align:center;color:#ffe3a1;font-size:11px;padding-top:3px}
 .overlay{position:fixed;inset:0;z-index:40;background:#11162bd9;display:flex;align-items:center;justify-content:center;padding:20px}.modal{width:min(100%,360px);border-radius:25px;padding:24px;text-align:center;background:linear-gradient(145deg,#4b5686,#252d55);border:1px solid #ffffff2d;box-shadow:0 26px 70px #080b1c88}.modal .big{font-size:44px}.modal h2{margin:8px 0;color:#ffd66f}.modal p{color:#ccd5eb;font-size:13px;line-height:1.8}.modal button{width:100%;height:48px;border:0;border-radius:15px;background:linear-gradient(135deg,#ffd46c,#ff9b75);color:#3b2a58;font-size:14px;font-weight:900}
 .combo-pop{position:fixed;z-index:35;pointer-events:none;color:#fff5b7;font-size:25px;font-weight:950;text-shadow:0 5px 14px #17172d;animation:combo .72s ease-out forwards}
+.board-shell.shake{animation:boardShake .32s cubic-bezier(.36,.07,.19,.97)}.cell.placed{z-index:2;animation:cellDrop .24s cubic-bezier(.2,.8,.3,1.35) both}.cell.clearing::after{content:"";position:absolute;inset:-2px;border-radius:inherit;background:radial-gradient(circle,#fff9 0%,#ffe37c99 35%,transparent 72%);animation:cellClear .38s ease-out forwards;pointer-events:none}
+.particle{position:fixed;z-index:34;width:8px;height:8px;border-radius:3px;pointer-events:none;box-shadow:0 0 8px currentColor;animation:particleFly .55s ease-out forwards}
 @keyframes combo{0%{opacity:0;transform:translate(-50%,8px) scale(.7)}20%{opacity:1}100%{opacity:0;transform:translate(-50%,-48px) scale(1.1)}}
+@keyframes boardShake{0%,100%{transform:translateX(0)}20%{transform:translateX(-4px)}40%{transform:translateX(4px)}60%{transform:translateX(-2px)}80%{transform:translateX(2px)}}
+@keyframes cellDrop{0%{transform:scale(.45);filter:brightness(1.9)}70%{transform:scale(1.12);filter:brightness(1.35)}100%{transform:scale(1);filter:brightness(1)}}
+@keyframes cellClear{0%{opacity:1;transform:scale(.65)}45%{opacity:1;transform:scale(1.3)}100%{opacity:0;transform:scale(.2)}}
+@keyframes particleFly{0%{opacity:1;transform:translate(0,0) scale(1)}100%{opacity:0;transform:translate(var(--dx),var(--dy)) rotate(120deg) scale(.1)}}
 @media(max-width:370px){.app{padding-inline:8px}.top{height:68px}.score-card{height:58px}.piece-slot{height:102px}.pieces-wrap{height:116px}.shape .mini,.shape .empty{width:18px;height:18px}.board-shell{padding:7px}#board{gap:4px}}
-@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.particle{display:none}}
 </style>
 </head>
 <body>
@@ -129,20 +135,41 @@ function ghostPos(){
 function place(i,x,y){
  const p=pieces[i];if(!p||p.used||!canPlace(p.shape,x,y)){effect(false);$('toast').textContent='لا يمكن وضع القطعة هنا';return false}
  undo={grid:grid.map(r=>r.slice()),score,pieces:pieces.map(v=>({...v,shape:v.shape.map(c=>c.slice())}))};$('undoBtn').disabled=false;
+ const placedCells=p.shape.map(([dx,dy])=>[x+dx,y+dy]);
  p.shape.forEach(([dx,dy])=>grid[y+dy][x+dx]=p.color);p.used=true;score+=p.shape.length;
  const rows=[],cols=[];for(let r=0;r<N;r++)if(grid[r].every(Boolean))rows.push(r);for(let c=0;c<N;c++)if(grid.every(row=>row[c]))cols.push(c);
  let gain=p.shape.length;
+ const cleared=new Set();
  if(rows.length||cols.length){
-  const cleared=new Set();rows.forEach(r=>{for(let c=0;c<N;c++)cleared.add(r+','+c)});cols.forEach(c=>{for(let r=0;r<N;r++)cleared.add(r+','+c)});
+  rows.forEach(r=>{for(let c=0;c<N;c++)cleared.add(r+','+c)});cols.forEach(c=>{for(let r=0;r<N;r++)cleared.add(r+','+c)});
   cleared.forEach(k=>{const[a,b]=k.split(',').map(Number);grid[a][b]=null});
   const count=rows.length+cols.length;gain+=count*10+(count-1)*5;score+=count*10+(count-1)*5;
-  showCombo(count>1?'COMBO ×'+count:'مسح رائع!',board.getBoundingRect?.()||board.getBoundingClientRect())
+  showCombo(count>1?'COMBO ×'+count:'مسح رائع!')
   effect(true)
  }else effect(false);
- best=Math.max(best,score);saveBest();updateStats();renderBoard();renderPieces();
+ best=Math.max(best,score);saveBest();updateStats();renderBoard();playBoardEffects(placedCells,cleared,rows.length+cols.length);renderPieces();
  if(pieces.every(p=>p.used))newPieces();else checkOver();
  $('toast').textContent=gain>p.shape.length?'رائع! استمر':'حركة ممتازة';
  return true
+}
+function playBoardEffects(placedCells,cleared,count){
+ const shell=board.parentElement;
+ placedCells.forEach(([x,y],i)=>{const cell=cells[y*N+x];cell.classList.add('placed');cell.style.animationDelay=`${i*18}ms`;setTimeout(()=>{cell.classList.remove('placed');cell.style.animationDelay=''},260)});
+ if(!count||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ shell.classList.remove('shake');void shell.offsetWidth;shell.classList.add('shake');setTimeout(()=>shell.classList.remove('shake'),340);
+ cleared.forEach(key=>{const[y,x]=key.split(',').map(Number),cell=cells[y*N+x];cell.classList.add('clearing');setTimeout(()=>cell.classList.remove('clearing'),400)});
+ burstParticles(placedCells,count)
+}
+function burstParticles(placedCells,count){
+ const rect=board.getBoundingClientRect(),centerX=rect.left+rect.width/2,centerY=rect.top+rect.height/2;
+ const palette=['#ffe17b','#ff8798','#5ee1d0','#ad9aff','#fff4d1'];
+ for(let i=0;i<Math.min(20,8+count*3);i++){
+  const particle=document.createElement('i'),angle=Math.PI*2*i/Math.min(20,8+count*3),distance=35+Math.random()*70;
+  particle.className='particle';particle.style.left=`${centerX+Math.random()*24-12}px`;particle.style.top=`${centerY+Math.random()*24-12}px`;
+  particle.style.background=palette[i%palette.length];particle.style.color=palette[i%palette.length];
+  particle.style.setProperty('--dx',`${Math.cos(angle)*distance}px`);particle.style.setProperty('--dy',`${Math.sin(angle)*distance}px`);
+  document.body.appendChild(particle);setTimeout(()=>particle.remove(),600)
+ }
 }
 function showCombo(text){const rect=board.getBoundingClientRect(),pop=document.createElement('div');pop.className='combo-pop';pop.textContent=text;pop.style.left=(rect.left+rect.width/2)+'px';pop.style.top=(rect.top+rect.height*.35)+'px';document.body.appendChild(pop);setTimeout(()=>pop.remove(),720)}
 function checkOver(){
