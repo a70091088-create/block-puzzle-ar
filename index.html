@@ -136,7 +136,7 @@ function createGhost(p){
  for(let y=0;y<maxY;y++)for(let x=0;x<maxX;x++){const block=document.createElement('div');if(p.shape.some(([a,b])=>a===x&&b===y)){block.className='mini';block.style.background=p.color}else block.className='empty';shape.appendChild(block)}
  el.appendChild(shape);document.body.appendChild(el);const size=board.getBoundingClientRect().width/N*.86;el.style.setProperty('--drag-cell',`${size}px`);return el
 }
-function moveGhost(e){if(!ghost)return;const rect=ghost.getBoundingClientRect(),half=rect.width/2,left=Math.max(half+8,Math.min(innerWidth-half-8,e.clientX));ghost.style.left=left+'px';ghost.style.top=Math.max(8,e.clientY-rect.height-38)+'px'}
+function moveGhost(e){if(!ghost)return;const rect=ghost.getBoundingClientRect(),half=rect.width/2,left=Math.max(half+8,Math.min(innerWidth-half-8,e.clientX));ghost.style.left=left+'px';ghost.style.top=Math.max(8,e.clientY-rect.height-114)+'px'}
 function canPlace(shape,x,y){return shape.every(([dx,dy])=>x+dx>=0&&x+dx<N&&y+dy>=0&&y+dy<N&&!grid[y+dy][x+dx])}
 function boardPos(e){
  const target=document.elementFromPoint(e.clientX,e.clientY),cell=target?.closest('.cell');if(cell&&board.contains(cell))return[+cell.dataset.x,+cell.dataset.y];
