@@ -37,6 +37,20 @@ button{font:inherit}
 .art-cell{width:33px;height:33px;border:1px solid rgba(171,194,226,.08);border-radius:8px;background:rgba(104,130,166,.14)}.art-cell.a{background:linear-gradient(145deg,#ffd878,#e6a638);box-shadow:inset 0 2px 3px #fff8,0 4px 10px #f6bd4840}.art-cell.b{background:linear-gradient(145deg,#63e1ca,#2caeaa);box-shadow:inset 0 2px 3px #fff8,0 4px 10px #38c6b340}.art-cell.c{background:linear-gradient(145deg,#a896ff,#7865dc);box-shadow:inset 0 2px 3px #fff8,0 4px 10px #8b7cf640}.art-cell.d{background:linear-gradient(145deg,#ff8c9c,#e85f7d);box-shadow:inset 0 2px 3px #fff8,0 4px 10px #f36f8840}
 .home-personal-best{display:flex;align-items:center;justify-content:center;gap:7px;margin:0 auto 14px;color:#bac8dc;font-size:11px}.home-personal-best strong{color:var(--gold);font-size:14px;font-variant-numeric:tabular-nums}
 .home-start{width:100%;min-height:50px;margin:0!important;border-radius:16px!important;font-size:15px!important;box-shadow:0 5px 0 #9d6a20,0 12px 26px rgba(244,185,66,.17)!important}.home-start span{margin-inline-start:6px}.home-bottom{display:flex;justify-content:center;align-items:center;gap:14px;margin-top:14px;color:#8e9eb6;font-size:10px}.home-bottom span{display:flex;align-items:center;gap:5px}.home-audio{border:1px solid rgba(143,170,211,.19);border-radius:20px;padding:6px 9px;color:#e7edf8;background:rgba(43,60,87,.65);font-size:10px;cursor:pointer;touch-action:manipulation}
+.home-screen{background:radial-gradient(circle at 50% 18%,rgba(79,118,176,.28),transparent 28%),radial-gradient(circle at 50% 85%,rgba(255,181,71,.09),transparent 23%),linear-gradient(150deg,#0d1930 0%,#09111f 58%,#070d18 100%)}
+.home-screen::before,.home-screen::after{content:"";position:absolute;width:150px;height:150px;border:1px solid rgba(143,176,224,.07);border-radius:38px;transform:rotate(24deg);box-shadow:0 0 50px rgba(95,139,205,.04)}
+.home-screen::before{top:-70px;right:-55px}.home-screen::after{bottom:-80px;left:-50px;transform:rotate(-18deg)}
+.home-card{width:min(92%,430px);padding:18px;border-radius:32px;background:linear-gradient(150deg,rgba(38,58,88,.82),rgba(10,23,40,.96) 78%);border:1px solid rgba(174,201,238,.17);box-shadow:0 35px 90px rgba(0,0,0,.58),inset 0 1px rgba(255,255,255,.09)}
+.home-card::before{content:"";position:absolute;top:-1px;right:20%;left:20%;height:2px;border-radius:50%;background:linear-gradient(90deg,transparent,#aebeff,transparent);opacity:.8}
+.home-top{margin-bottom:8px}.home-mark{width:40px;height:40px;border-radius:12px;background:linear-gradient(145deg,#ffd878,#bf7d28);color:#263149;box-shadow:0 8px 20px rgba(255,196,85,.18),inset 0 2px 3px rgba(255,255,255,.5)}
+.home-brand strong{font-size:20px}.home-brand small{color:#94a7c4}.home-pill{border-color:rgba(107,223,172,.22);background:rgba(54,173,129,.11)}
+.home-hero{padding-top:0}.home-eyebrow{color:#9fb2cc;font-size:10px}.home-title{font-size:clamp(31px,9vw,43px);line-height:.98;text-shadow:0 12px 30px rgba(0,0,0,.28)}.home-title span{display:inline-block;background:linear-gradient(135deg,#ffe69a,#ffc04f);background-clip:text;-webkit-background-clip:text;color:transparent}.home-description{max-width:280px;font-size:11px}
+.home-mode{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:10px auto 0;width:min(100%,310px)}.home-mode div{padding:8px 4px;border:1px solid rgba(151,179,219,.11);border-radius:12px;background:rgba(8,19,35,.34)}.home-mode span{display:block;color:#91a2ba;font-size:9px}.home-mode strong{display:block;margin-top:2px;color:#edf3fd;font-size:10px}
+.tile-art{margin:14px auto 12px;grid-template-columns:repeat(5,31px);grid-template-rows:repeat(4,31px);gap:5px;padding:11px;border-radius:18px;transform:perspective(280px) rotateX(4deg) rotateZ(-3deg);box-shadow:0 18px 34px rgba(0,0,0,.32),inset 0 1px rgba(255,255,255,.08)}
+.art-cell{width:31px;height:31px;border-radius:7px}.home-personal-best{height:42px;width:min(100%,260px);border:1px solid rgba(148,176,215,.12);border-radius:13px;background:rgba(10,21,38,.42);margin-bottom:10px}.home-personal-best strong{font-size:18px}
+.home-start{height:54px;min-height:54px;border-radius:17px!important;font-size:16px!important;box-shadow:0 6px 0 #986318,0 16px 30px rgba(244,185,66,.19)!important;background:linear-gradient(135deg,#ffe7a2 0%,#ffd166 58%,#efa93b 100%)}
+.home-bottom{margin-top:12px;gap:8px}.home-bottom span{padding:5px 7px;border:1px solid rgba(143,170,211,.09);border-radius:16px;background:rgba(39,56,82,.26)}
+.home-card{animation:homeEnter .55s cubic-bezier(.2,.75,.25,1) both}.tile-art{animation:artFloat 3.8s ease-in-out infinite}@keyframes homeEnter{from{opacity:0;transform:translateY(18px) scale(.97)}to{opacity:1;transform:none}}@keyframes artFloat{0%,100%{transform:perspective(280px) rotateX(4deg) rotateZ(-3deg) translateY(0)}50%{transform:perspective(280px) rotateX(4deg) rotateZ(-3deg) translateY(-5px)}}
 .cell.clearing{animation:clearFlash .28s ease-out forwards}.score-pop{position:fixed;z-index:30;pointer-events:none;color:#ffe09a;font-weight:950;text-shadow:0 4px 12px rgba(0,0,0,.5);animation:scorePop .7s ease-out forwards}
 @keyframes clearFlash{0%{transform:scale(1);filter:brightness(2)}55%{transform:scale(.78);filter:brightness(1.8)}100%{transform:scale(.2);opacity:.2}}
 @keyframes scorePop{0%{transform:translate(-50%,0) scale(.75);opacity:0}20%{opacity:1}100%{transform:translate(-50%,-36px) scale(1.12);opacity:0}}
@@ -58,13 +72,18 @@ button{font:inherit}
 <div class="home-screen" id="intro">
  <section class="home-card" aria-labelledby="homeTitle">
   <header class="home-top">
-   <div class="home-brand"><span class="home-mark">✦</span><span><strong>مكعبات</strong><small>BLOCK PUZZLE</small></span></div>
-   <span class="home-pill">● لعبة مجانية</span>
+    <div class="home-brand"><span class="home-mark">◆</span><span><strong>مكعبات</strong><small>BLOCK PUZZLE</small></span></div>
+    <button class="home-audio" id="homeProfile" type="button" aria-label="الملف الشخصي">👤 الملف</button>
   </header>
   <div class="home-hero">
    <div class="home-eyebrow">استرخِ، خطّط، واجمع النقاط</div>
    <h1 class="home-title" id="homeTitle">كل حركة<br><span>تصنع الفرق</span></h1>
    <p class="home-description">رتّب المكعبات بذكاء، وأكمل الصفوف والأعمدة لتحقق أعلى نتيجة.</p>
+   <div class="home-mode">
+    <div><span>الوضع</span><strong>كلاسيكي</strong></div>
+    <div><span>المستوى</span><strong>ممتاز</strong></div>
+    <div><span>الخطوط</span><strong>لا نهائي</strong></div>
+   </div>
   </div>
   <div class="tile-art" aria-hidden="true">
    <i class="art-cell a"></i><i class="art-cell a"></i><i class="art-cell"></i><i class="art-cell c"></i><i class="art-cell"></i>
