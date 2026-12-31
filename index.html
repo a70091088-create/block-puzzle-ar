@@ -179,11 +179,11 @@ function checkOver(){
 function updateStats(){$('score').textContent=score;$('best').textContent=best}
 function startAudio(){
  if(!sound)return;const C=window.AudioContext||window.webkitAudioContext;if(!C)return;
- if(!audioCtx){audioCtx=new C;master=audioCtx.createGain();master.gain.value=.08;master.connect(audioCtx.destination)}
+ if(!audioCtx){audioCtx=new C;master=audioCtx.createGain();master.gain.value=.24;master.connect(audioCtx.destination)}
  if(audioCtx.state==='suspended')audioCtx.resume()
 }
 function tone(freq,duration=.12,vol=.12,type='sine'){if(!sound||!audioCtx||!master)return;const now=audioCtx.currentTime,o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type=type;o.frequency.value=freq;g.gain.setValueAtTime(.0001,now);g.gain.exponentialRampToValueAtTime(vol,now+.015);g.gain.exponentialRampToValueAtTime(.0001,now+duration);o.connect(g);g.connect(master);o.start(now);o.stop(now+duration+.03)}
-function effect(clear){if(clear){tone(523,.18,.14,'triangle');setTimeout(()=>tone(659,.18,.13,'triangle'),70);setTimeout(()=>tone(784,.24,.12,'triangle'),140)}else tone(390,.09,.08,'triangle')}
+function effect(clear){if(clear){tone(523,.18,.3,'triangle');setTimeout(()=>tone(659,.18,.28,'triangle'),70);setTimeout(()=>tone(784,.24,.26,'triangle'),140)}else tone(390,.09,.2,'triangle')}
 window.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.pointerId)return;if(Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)>5)drag.moved=true;moveGhost(e);const pos=ghostPos();if(!pos){renderBoard();return}const p=pieces[drag.index],[x,y]=pos;renderBoard({cells:p.shape.map(([a,b])=>[x+a,y+b]),valid:canPlace(p.shape,x,y),color:p.color})},{passive:true});
 window.addEventListener('pointerup',e=>{if(!drag||e.pointerId!==drag.pointerId)return;const active=drag;moveGhost(e);const pos=active.moved?ghostPos():null;drag=null;ghost?.remove();ghost=null;if(active.moved&&pos)place(active.index,pos[0],pos[1]);selected=-1;renderBoard();renderPieces()});
 window.addEventListener('pointercancel',()=>{if(ghost)ghost.remove();drag=null;ghost=null;selected=-1;renderBoard();renderPieces()});
