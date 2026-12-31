@@ -15,6 +15,9 @@ body::before{content:"";position:fixed;inset:-20%;pointer-events:none;background
 .brand{display:flex;align-items:center;gap:9px}.mark{width:46px;height:46px;border-radius:16px;background:linear-gradient(145deg,#ffc96b,#ff7f91);display:grid;place-items:center;box-shadow:0 9px 20px #0d153c55,inset 0 2px 3px #fff8;font-size:24px;transform:rotate(-4deg)}
 .brand strong{display:block;font-size:23px;line-height:1}.brand small{display:block;margin-top:4px;font-size:9px;letter-spacing:1.6px;color:#bac6e3}
 .top-actions{display:flex;gap:7px}.icon-btn{width:42px;height:42px;border:1px solid #ffffff1f;border-radius:14px;background:#ffffff16;color:white;font-size:18px;display:grid;place-items:center;cursor:pointer;box-shadow:0 7px 18px #10172e35}
+.volume-panel{position:absolute;top:58px;left:12px;z-index:36;width:min(230px,calc(100% - 24px));padding:12px 13px;border:1px solid #ffffff24;border-radius:16px;background:#283258f2;box-shadow:0 16px 34px #10142e80;direction:ltr}
+.volume-panel[hidden]{display:none}.volume-row{display:flex;align-items:center;gap:9px}.volume-row span{font-size:15px}.volume-row output{min-width:36px;color:#ffe09a;font-size:11px;font-weight:900;text-align:right}
+#volumeSlider{width:100%;height:24px;accent-color:#ffd45d;cursor:pointer}
 .scorebar{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
 .score-card{height:64px;border:1px solid #ffffff24;border-radius:18px;background:linear-gradient(145deg,#ffffff1c,#ffffff0c);box-shadow:0 10px 24px #11173538,inset 0 1px #ffffff18;display:flex;align-items:center;justify-content:center;gap:9px;direction:ltr}
 .score-card .symbol{width:36px;height:36px;border-radius:12px;background:#ffffff17;display:grid;place-items:center;font-size:18px}.score-card .label{text-align:right}.score-card small{display:block;color:#bdc6de;font-size:9px}.score-card b{display:block;font-size:22px;line-height:1.1;font-variant-numeric:tabular-nums}
@@ -48,8 +51,11 @@ body::before{content:"";position:fixed;inset:-20%;pointer-events:none;background
 <main class="app">
  <header class="top">
   <div class="brand"><span class="mark">◆</span><span><strong>روبيكس</strong><small>BLOCK COLORS</small></span></div>
-  <div class="top-actions"><button class="icon-btn" id="soundBtn" aria-label="الصوت">♪</button><button class="icon-btn" id="newBtn" aria-label="لعبة جديدة">↻</button></div>
+  <div class="top-actions"><button class="icon-btn" id="soundBtn" aria-label="فتح مستوى الصوت">♪</button><button class="icon-btn" id="newBtn" aria-label="لعبة جديدة">↻</button></div>
  </header>
+ <div class="volume-panel" id="volumePanel" hidden>
+  <div class="volume-row"><span id="volumeIcon">♪</span><input id="volumeSlider" type="range" min="0" max="100" value="85" aria-label="مستوى الصوت"><output id="volumeValue">85%</output></div>
+ </div>
  <section class="scorebar">
   <div class="score-card"><span class="symbol">✦</span><span class="label"><small>النقاط</small><b id="score">0</b></span></div>
   <div class="score-card"><span class="symbol">♛</span><span class="label"><small>الأفضل</small><b id="best">0</b></span></div>
@@ -75,13 +81,22 @@ const shapes=[
  [[0,0],[1,0],[2,0],[3,0],[4,0]],[[0,0],[0,1],[0,2],[0,3],[0,4]]
 ];
 let grid,score=0,best=loadBest(),pieces=[],selected=-1,undo=null,drag=null,ghost=null,cells=[];
-let audioCtx=null,master=null,sound=true,musicTimer=null;
+let audioCtx=null,master=null,sound=true,musicTimer=null,volume=loadVolume();
 const board=document.querySelector('#board'),pieceBox=document.querySelector('#pieces'),$=id=>document.getElementById(id);
 function loadBest(){try{return Math.max(0,Number(localStorage.getItem('rubixBest'))||0)}catch{return 0}}
 function saveBest(){try{localStorage.setItem('rubixBest',String(best))}catch{}}
+function loadVolume(){try{return Math.max(0,Math.min(100,Number(localStorage.getItem('rubixVolume'))||85))}catch{return 85}}
+function saveVolume(){try{localStorage.setItem('rubixVolume',String(volume))}catch{}}
+function applyVolume(){
+ const slider=$('volumeSlider'),value=$('volumeValue'),icon=$('volumeIcon');
+ if(slider)slider.value=volume;if(value)value.textContent=volume+'%';
+ sound=volume>0;if(icon)icon.textContent=sound?'♪':'×';if($('soundBtn'))$('soundBtn').textContent=sound?'♪':'×';
+ if(master&&audioCtx)master.gain.setTargetAtTime(.55*(volume/100),audioCtx.currentTime,.03);saveVolume()
+}
 function init(){
  grid=Array.from({length:N},()=>Array(N).fill(null));score=0;selected=-1;undo=null;$('undoBtn').disabled=true;
  $('gameOver').style.display='none';updateStats();buildBoard();newPieces();
+ applyVolume();
  $('toast').textContent='اختر قطعة واسحبها'
 }
 function buildBoard(){
@@ -179,7 +194,7 @@ function checkOver(){
 function updateStats(){$('score').textContent=score;$('best').textContent=best}
 function startAudio(){
  if(!sound)return;const C=window.AudioContext||window.webkitAudioContext;if(!C)return;
- if(!audioCtx){audioCtx=new C;master=audioCtx.createGain();master.gain.value=.24;master.connect(audioCtx.destination)}
+ if(!audioCtx){audioCtx=new C;master=audioCtx.createGain();master.gain.value=.55*(volume/100);master.connect(audioCtx.destination)}
  if(audioCtx.state==='suspended')audioCtx.resume()
 }
 function tone(freq,duration=.12,vol=.12,type='sine'){if(!sound||!audioCtx||!master)return;const now=audioCtx.currentTime,o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type=type;o.frequency.value=freq;g.gain.setValueAtTime(.0001,now);g.gain.exponentialRampToValueAtTime(vol,now+.015);g.gain.exponentialRampToValueAtTime(.0001,now+duration);o.connect(g);g.connect(master);o.start(now);o.stop(now+duration+.03)}
@@ -193,7 +208,9 @@ $('newBtn').onclick=()=>init();
 $('againBtn').onclick=()=>init();
 $('howBtn').onclick=()=>$('how').style.display='flex';
 $('closeHow').onclick=()=>$('how').style.display='none';
-$('soundBtn').onclick=()=>{sound=!sound;$('soundBtn').textContent=sound?'♪':'×';if(sound)startAudio()};
+$('soundBtn').onclick=()=>{$('volumePanel').hidden=!$('volumePanel').hidden;if(!$('volumePanel').hidden){startAudio();applyVolume()}};
+$('volumeSlider').oninput=e=>{volume=Number(e.target.value);applyVolume();if(volume>0)startAudio()};
+$('volumeIcon').onclick=()=>{volume=volume>0?0:85;applyVolume()};
 init();
 })();
 </script>
