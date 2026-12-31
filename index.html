@@ -80,7 +80,7 @@ const shapes=[
  [[0,0],[1,0],[2,0],[3,0]],[[0,0],[0,1],[0,2],[0,3]],
  [[0,0],[1,0],[2,0],[3,0],[4,0]],[[0,0],[0,1],[0,2],[0,3],[0,4]]
 ];
-let grid,score=0,best=loadBest(),pieces=[],selected=-1,undo=null,drag=null,ghost=null,cells=[];
+let grid,score=0,best=loadBest(),pieces=[],selected=-1,undo=null,drag=null,ghost=null,cells=[],previewKey='',previewFrame=0,boardRectCache=null,ghostRectCache=null;
 let audioCtx=null,master=null,sound=true,musicTimer=null,volume=loadVolume();
 const board=document.querySelector('#board'),pieceBox=document.querySelector('#pieces'),$=id=>document.getElementById(id);
 function loadBest(){try{return Math.max(0,Number(localStorage.getItem('rubixBest'))||0)}catch{return 0}}
@@ -97,7 +97,7 @@ let volumeAutoHideTimer=0;
 function closeVolumePanel(){if($('volumePanel'))$('volumePanel').hidden=true;if(volumeAutoHideTimer){clearTimeout(volumeAutoHideTimer);volumeAutoHideTimer=0}}
 function openVolumePanel(){closeVolumePanel();$('volumePanel').hidden=false;startAudio();applyVolume();volumeAutoHideTimer=setTimeout(closeVolumePanel,5000)}
 function init(){
- grid=Array.from({length:N},()=>Array(N).fill(null));score=0;selected=-1;undo=null;$('undoBtn').disabled=true;
+ grid=Array.from({length:N},()=>Array(N).fill(null));score=0;selected=-1;undo=null;previewKey='';if(previewFrame)cancelAnimationFrame(previewFrame);previewFrame=0;$('undoBtn').disabled=true;
  $('gameOver').style.display='none';updateStats();buildBoard();newPieces();
  applyVolume();
  $('toast').textContent='اختر قطعة واسحبها'
@@ -105,12 +105,12 @@ function init(){
 function buildBoard(){
  board.innerHTML='';cells=[];const fragment=document.createDocumentFragment();
  for(let y=0;y<N;y++)for(let x=0;x<N;x++){const cell=document.createElement('div');cell.className='cell';cell.dataset.x=x;cell.dataset.y=y;cell.setAttribute('role','gridcell');fragment.appendChild(cell);cells.push(cell)}
- board.appendChild(fragment);renderBoard()
+ board.appendChild(fragment);boardRectCache=null;previewKey='';renderBoard()
 }
 function renderBoard(preview=null){
  for(let i=0;i<cells.length;i++){const x=i%N,y=Math.floor(i/N),color=grid[y][x],cell=cells[i];cell.className='cell';cell.style.background='';
   if(color){cell.classList.add('filled');cell.style.background=color}
-  if(preview&&preview.cells.some(([a,b])=>a===x&&b===y)){cell.classList.add(preview.valid?'preview':'bad');if(preview.valid)cell.style.background=preview.color}
+  if(preview){const inPreview=preview.validCells?.[y*N+x];if(inPreview){cell.classList.add(preview.valid?'preview':'bad');if(preview.valid)cell.style.background=preview.color}}
  }
 }
 function newPieces(){
@@ -125,7 +125,7 @@ function renderPieces(){
   const shape=document.createElement('div');shape.className='shape';shape.style.gridTemplateColumns=`repeat(${maxX},auto)`;
   for(let y=0;y<maxY;y++)for(let x=0;x<maxX;x++){const block=document.createElement('div');if(p.shape.some(([a,b])=>a===x&&b===y)){block.className='mini';block.style.background=p.color}else block.className='empty';shape.appendChild(block)}
   slot.appendChild(shape);
-  slot.addEventListener('pointerdown',e=>{if(p.used)return;closeVolumePanel();startAudio();e.preventDefault();selected=i;drag={index:i,pointerId:e.pointerId,startX:e.clientX,startY:e.clientY,moved:false};ghost=createGhost(p);moveGhost(e);slot.setPointerCapture?.(e.pointerId);renderPieces()});
+  slot.addEventListener('pointerdown',e=>{if(p.used)return;closeVolumePanel();startAudio();e.preventDefault();selected=i;drag={index:i,pointerId:e.pointerId,startX:e.clientX,startY:e.clientY,moved:false};ghost=createGhost(p);moveGhost(e);slot.setPointerCapture?.(e.pointerId);slot.classList.add('selected')});
   slot.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();startAudio();selected=i;renderPieces();$('toast').textContent='اختر خانة في الشبكة'}});
   pieceBox.appendChild(slot)
  })
@@ -149,6 +149,16 @@ function boardPos(e){
 function ghostPos(){
  if(!ghost)return null;const rect=ghost.getBoundingClientRect(),cell=parseFloat(ghost.style.getPropertyValue('--drag-cell'));
  return boardPos({clientX:rect.right-cell/2,clientY:rect.top+cell/2})
+}
+function schedulePreview(index,x,y){
+ const key=index+':'+x+':'+y;if(key===previewKey)return;previewKey=key;
+ if(previewFrame)cancelAnimationFrame(previewFrame);
+ previewFrame=requestAnimationFrame(()=>{
+  previewFrame=0;const p=pieces[index];if(!p)return;
+  const validCells=new Uint8Array(N*N),valid=canPlace(p.shape,x,y);
+  p.shape.forEach(([dx,dy])=>{const px=x+dx,py=y+dy;if(px>=0&&px<N&&py>=0&&py<N)validCells[py*N+px]=1});
+  renderBoard({validCells,valid,color:p.color})
+ })
 }
 function place(i,x,y){
  const p=pieces[i];if(!p||p.used||!canPlace(p.shape,x,y)){effect(false);$('toast').textContent='لا يمكن وضع القطعة هنا';return false}
@@ -202,9 +212,9 @@ function startAudio(){
 }
 function tone(freq,duration=.12,vol=.12,type='sine'){if(!sound||!audioCtx||!master)return;const now=audioCtx.currentTime,o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type=type;o.frequency.value=freq;g.gain.setValueAtTime(.0001,now);g.gain.exponentialRampToValueAtTime(vol,now+.015);g.gain.exponentialRampToValueAtTime(.0001,now+duration);o.connect(g);g.connect(master);o.start(now);o.stop(now+duration+.03)}
 function effect(clear){if(clear){tone(523,.18,.42,'triangle');setTimeout(()=>tone(659,.18,.38,'triangle'),70);setTimeout(()=>tone(784,.24,.34,'triangle'),140)}else tone(390,.09,.28,'triangle')}
-window.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.pointerId)return;if(Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)>5)drag.moved=true;moveGhost(e);const pos=ghostPos();if(!pos){renderBoard();return}const p=pieces[drag.index],[x,y]=pos;renderBoard({cells:p.shape.map(([a,b])=>[x+a,y+b]),valid:canPlace(p.shape,x,y),color:p.color})},{passive:true});
-window.addEventListener('pointerup',e=>{if(!drag||e.pointerId!==drag.pointerId)return;const active=drag;moveGhost(e);const pos=active.moved?ghostPos():null;drag=null;ghost?.remove();ghost=null;if(active.moved&&pos)place(active.index,pos[0],pos[1]);selected=-1;renderBoard();renderPieces()});
-window.addEventListener('pointercancel',()=>{if(ghost)ghost.remove();drag=null;ghost=null;selected=-1;renderBoard();renderPieces()});
+window.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.pointerId)return;if(Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)>5)drag.moved=true;moveGhost(e);const pos=ghostPos();if(!pos){previewKey='';renderBoard();return}const[x,y]=pos;schedulePreview(drag.index,x,y)},{passive:true});
+window.addEventListener('pointerup',e=>{if(!drag||e.pointerId!==drag.pointerId)return;const active=drag;moveGhost(e);let pos=active.moved?ghostPos():null;if(!pos&&active.moved)pos=boardPos(e);drag=null;ghost?.remove();ghost=null;if(previewFrame)cancelAnimationFrame(previewFrame);previewFrame=0;previewKey='';if(active.moved&&pos)place(active.index,pos[0],pos[1]);selected=-1;renderBoard();renderPieces()});
+window.addEventListener('pointercancel',()=>{if(ghost)ghost.remove();drag=null;ghost=null;previewKey='';if(previewFrame)cancelAnimationFrame(previewFrame);previewFrame=0;selected=-1;renderBoard();renderPieces()});
 board.addEventListener('click',e=>{if(selected<0)return;const cell=e.target.closest('.cell');if(!cell)return;if(place(selected,+cell.dataset.x,+cell.dataset.y))selected=-1;renderPieces()});
 board.addEventListener('pointerdown',closeVolumePanel);
 $('undoBtn').onclick=()=>{if(!undo)return;grid=undo.grid.map(r=>r.slice());score=undo.score;pieces=undo.pieces.map(p=>({...p,shape:p.shape.map(c=>c.slice())}));undo=null;selected=-1;$('undoBtn').disabled=true;renderBoard();renderPieces();updateStats();$('toast').textContent='تم التراجع'};
