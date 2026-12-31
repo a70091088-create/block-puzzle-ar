@@ -100,7 +100,7 @@ button{font:inherit}
   const rect=dragGhost.getBoundingClientRect(),half=rect.width/2;
   const left=Math.max(half+8,Math.min(window.innerWidth-half-8,e.clientX));
   dragGhost.style.left=`${left}px`;
-  dragGhost.style.top=`${Math.max(8,e.clientY-rect.height-12)}px`
+  dragGhost.style.top=`${Math.max(8,e.clientY-rect.height-42)}px`;
  }
  function finishDrag(e,cancelled=false){
   if(!drag||e.pointerId!==drag.pointerId)return;
