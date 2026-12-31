@@ -91,7 +91,7 @@ function applyVolume(){
  const slider=$('volumeSlider'),value=$('volumeValue'),icon=$('volumeIcon');
  if(slider)slider.value=volume;if(value)value.textContent=volume+'%';
  sound=volume>0;if(icon)icon.textContent=sound?'♪':'×';if($('soundBtn'))$('soundBtn').textContent=sound?'♪':'×';
- if(master&&audioCtx)master.gain.setTargetAtTime(.82*(volume/100),audioCtx.currentTime,.03);saveVolume()
+ if(master&&audioCtx)master.gain.setTargetAtTime(4.1*(volume/100),audioCtx.currentTime,.03);saveVolume()
 }
 let volumeAutoHideTimer=0;
 function closeVolumePanel(){if($('volumePanel'))$('volumePanel').hidden=true;if(volumeAutoHideTimer){clearTimeout(volumeAutoHideTimer);volumeAutoHideTimer=0}}
@@ -197,7 +197,7 @@ function checkOver(){
 function updateStats(){$('score').textContent=score;$('best').textContent=best}
 function startAudio(){
  if(!sound)return;const C=window.AudioContext||window.webkitAudioContext;if(!C)return;
- if(!audioCtx){audioCtx=new C;master=audioCtx.createGain();master.gain.value=.82*(volume/100);master.connect(audioCtx.destination)}
+ if(!audioCtx){audioCtx=new C;master=audioCtx.createGain();master.gain.value=4.1*(volume/100);const compressor=audioCtx.createDynamicsCompressor();compressor.threshold.value=-18;compressor.knee.value=20;compressor.ratio.value=8;compressor.attack.value=.005;compressor.release.value=.18;master.connect(compressor);compressor.connect(audioCtx.destination)}
  if(audioCtx.state==='suspended')audioCtx.resume()
 }
 function tone(freq,duration=.12,vol=.12,type='sine'){if(!sound||!audioCtx||!master)return;const now=audioCtx.currentTime,o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type=type;o.frequency.value=freq;g.gain.setValueAtTime(.0001,now);g.gain.exponentialRampToValueAtTime(vol,now+.015);g.gain.exponentialRampToValueAtTime(.0001,now+duration);o.connect(g);g.connect(master);o.start(now);o.stop(now+duration+.03)}
