@@ -27,6 +27,7 @@ button{font:inherit}
 .drag-ghost .shape{gap:3px}.drag-ghost .mini,.drag-ghost .empty{width:var(--drag-cell);height:var(--drag-cell)}.drag-ghost .mini{border-radius:5px;outline:1px solid #ffffff55}
 .hint{text-align:center;color:#aebbd0;font-size:12px;line-height:1.7;margin:12px 5px 5px}
 .actions{display:flex;gap:9px;margin-top:12px}.btn{border:0;border-radius:13px;padding:12px 14px;font-weight:800;font-size:14px;color:#162033;background:linear-gradient(135deg,#ffe08b,#f4b942);flex:1;box-shadow:0 4px 0 #9d6a20;touch-action:manipulation;cursor:pointer}.btn.secondary{color:#e7edf8;background:#2b3c57;box-shadow:0 4px 0 #142033;border:1px solid #455b7b}.btn:disabled{opacity:.45;cursor:not-allowed}
+.header-actions{display:flex;align-items:center;gap:7px}.audio-toggle{border:1px solid #455b7b;border-radius:20px;padding:7px 10px;color:#e7edf8;background:#2b3c57;font-size:12px;cursor:pointer;touch-action:manipulation}
 #toast{text-align:center;min-height:22px;margin:10px 0 0;color:#ffdc89;font-size:13px}
 .overlay{position:fixed;inset:0;background:#08101dcc;display:flex;align-items:center;justify-content:center;padding:20px;z-index:10}.modal{width:min(100%,370px);background:linear-gradient(145deg,#263954,#17243a);border:1px solid #536b8d;border-radius:23px;padding:24px;text-align:center;box-shadow:0 25px 80px #000a}.modal .emoji{font-size:44px}.modal h2{margin:6px 0;color:var(--gold)}.modal p{color:#c7d3e6;font-size:14px;line-height:1.8}.modal .btn{width:100%;margin-top:8px}
 @media(max-width:370px){.app{padding:12px 10px}.cell{border-radius:3px}#board{gap:3px}.piece{height:90px}.mini,.empty{width:14px;height:14px}}
@@ -35,7 +36,7 @@ button{font:inherit}
 </head>
 <body>
 <main class="app">
- <header class="top"><div><div class="brand">مكعبات <span>✦</span></div><div style="color:#aebbd0;font-size:12px;margin-top:2px">رتّب القطع، أكمل الصفوف، واجمع النقاط</div></div><div class="tag">BLOCK PUZZLE</div></header>
+ <header class="top"><div><div class="brand">مكعبات <span>✦</span></div><div style="color:#aebbd0;font-size:12px;margin-top:2px">رتّب القطع، أكمل الصفوف، واجمع النقاط</div></div><div class="header-actions"><div class="tag">BLOCK PUZZLE</div><button class="audio-toggle" id="audioToggle" type="button" aria-pressed="true">🔊 الصوت</button></div></header>
  <section class="stats" aria-label="إحصائيات اللعبة"><div class="stat">النقاط<b id="score">0</b></div><div class="stat">أفضل نتيجة<b id="best">0</b></div><div class="stat">الصفوف<b id="lines">0</b></div></section>
  <div class="board-wrap"><div id="board" role="grid" aria-label="لوحة اللعب"></div></div>
  <div class="section-title"><strong>اختر قطعة واسحبها إلى اللوحة</strong><small>3 قطع في كل جولة</small></div>
@@ -57,8 +58,32 @@ button{font:inherit}
   [[1,0],[1,1],[0,2],[1,2]],[[0,0],[1,0],[1,1],[2,1]],[[1,0],[0,1],[1,1],[2,1]],
   [[0,0],[1,0],[2,0],[1,1],[1,2]],[[0,0],[0,1],[0,2],[1,1],[2,1]]
  ];
- let grid,score=0,lines=0,best=loadBest(),pieces=[],selected=-1,gameOver=false,undoState=null,drag=null,dragGhost=null;
+ let grid,score=0,lines=0,best=loadBest(),pieces=[],selected=-1,gameOver=false,undoState=null,drag=null,dragGhost=null,audioContext=null,masterGain=null,musicTimer=null,musicStep=0,audioEnabled=true;
  const board=document.getElementById('board'),pieceBox=document.getElementById('pieces'),$=id=>document.getElementById(id);
+ const melody=[261.63,329.63,392,329.63,293.66,349.23,440,349.23,261.63,329.63,392,523.25,440,392,329.63,293.66];
+ function playTone(frequency,duration,volume=.25,wave='sine'){
+  if(!audioEnabled||!audioContext||!masterGain)return;
+  const now=audioContext.currentTime,oscillator=audioContext.createOscillator(),gain=audioContext.createGain();
+  oscillator.type=wave;oscillator.frequency.setValueAtTime(frequency,now);
+  gain.gain.setValueAtTime(.0001,now);gain.gain.exponentialRampToValueAtTime(volume,now+.025);gain.gain.exponentialRampToValueAtTime(.0001,now+duration);
+  oscillator.connect(gain);gain.connect(masterGain);oscillator.start(now);oscillator.stop(now+duration+.04)
+ }
+ function startAudio(){
+  if(!audioEnabled)return;
+  const AudioContextClass=window.AudioContext||window.webkitAudioContext;
+  if(!AudioContextClass){$('toast').textContent='الصوت غير مدعوم في هذا المتصفح.';return}
+  if(!audioContext){audioContext=new AudioContextClass();masterGain=audioContext.createGain();masterGain.gain.value=.12;masterGain.connect(audioContext.destination)}
+  else masterGain.gain.setTargetAtTime(.12,audioContext.currentTime,.04);
+  if(audioContext.state==='suspended')audioContext.resume().catch(()=>{$('toast').textContent='تعذّر تشغيل الصوت. المس زر الصوت للمحاولة مرة أخرى.'});
+  if(musicTimer)return;
+  const playNote=()=>{playTone(melody[musicStep%melody.length],.48,.12);if(musicStep%4===0)playTone(melody[musicStep%melody.length]/2,.65,.075);musicStep++};
+  playNote();musicTimer=setInterval(playNote,650)
+ }
+ function playEffect(cleared){
+  if(!audioEnabled)return;
+  if(cleared){playTone(523.25,.22,.32,'triangle');setTimeout(()=>playTone(659.25,.28,.3,'triangle'),75);setTimeout(()=>playTone(783.99,.38,.28,'triangle'),150)}
+  else playTone(440,.12,.22,'triangle')
+ }
  function loadBest(){try{return Math.max(0,Number(localStorage.getItem('block_best'))||0)}catch{return 0}}
  function saveBest(){try{localStorage.setItem('block_best',String(best))}catch{$('toast').textContent='تعذّر حفظ أفضل نتيجة على هذا الجهاز.'}}
  function newPieces(){pieces=Array.from({length:3},()=>{const shape=shapes[Math.floor(Math.random()*shapes.length)];return{shape:shape.map(p=>[...p]),color:colors[Math.floor(Math.random()*colors.length)],used:false}});selected=-1;renderPieces();checkOver()}
@@ -81,8 +106,8 @@ button{font:inherit}
    const shape=document.createElement('div');shape.className='shape';shape.style.gridTemplateColumns=`repeat(${maxX},auto)`;
    for(let y=0;y<maxY;y++)for(let x=0;x<maxX;x++){const block=document.createElement('div');if(p.shape.some(([a,b])=>a===x&&b===y)){block.className='mini';block.style.background=p.color}else block.className='empty';shape.appendChild(block)}
    holder.appendChild(shape);
-   holder.addEventListener('pointerdown',e=>{if(p.used||gameOver)return;e.preventDefault();selected=i;drag={index:i,pointerId:e.pointerId,startX:e.clientX,startY:e.clientY,moved:false};dragGhost=createDragGhost(p);moveDragGhost(e);renderPieces();$('toast').textContent='اسحب القطعة إلى اللوحة — تظهر فوق إصبعك';});
-   holder.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();if(!p.used&&!gameOver){selected=i;renderPieces();$('toast').textContent='اختر خانة على اللوحة لوضع القطعة'}}});
+   holder.addEventListener('pointerdown',e=>{if(p.used||gameOver)return;startAudio();e.preventDefault();selected=i;drag={index:i,pointerId:e.pointerId,startX:e.clientX,startY:e.clientY,moved:false};dragGhost=createDragGhost(p);moveDragGhost(e);renderPieces();$('toast').textContent='اسحب القطعة إلى اللوحة — تظهر فوق إصبعك';});
+   holder.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();if(!p.used&&!gameOver){startAudio();selected=i;renderPieces();$('toast').textContent='اختر خانة على اللوحة لوضع القطعة'}}});
    pieceBox.appendChild(holder)
   })
  }
@@ -124,6 +149,7 @@ button{font:inherit}
    cells.forEach(k=>{const[r,c]=k.split(',').map(Number);grid[r][c]=null});
    const count=clearRows.length+clearCols.length;lines+=count;score+=count*10+(count>1?(count-1)*5:0);$('toast').textContent=`رائع! أزلت ${count} ${count===1?'خطاً':'خطوط'} 🎉`
   }else $('toast').textContent='حركة موفقة! استمر.';
+  playEffect(clearRows.length>0||clearCols.length>0);
   best=Math.max(best,score);saveBest();updateStats();renderBoard();renderPieces();
   if(pieces.every(a=>a.used))newPieces();else checkOver();
   return true
@@ -157,7 +183,8 @@ button{font:inherit}
  board.addEventListener('click',e=>{if(selected<0||gameOver)return;const cell=e.target.closest('.cell');if(!cell)return;const index=selected;if(place(index,Number(cell.dataset.x),Number(cell.dataset.y)))selected=-1;renderPieces()});
  $('undo').onclick=()=>{if(!undoState)return;grid=undoState.grid.map(row=>row.slice());score=undoState.score;lines=undoState.lines;pieces=undoState.pieces.map(p=>({...p,shape:p.shape.map(c=>c.slice())}));undoState=null;selected=-1;$('undo').disabled=true;gameOver=false;$('over').style.display='none';updateStats();renderBoard();renderPieces();$('toast').textContent='تم التراجع عن آخر حركة.'};
  $('newGame').onclick=()=>{if(confirm('بدء لعبة جديدة؟ ستبدأ النتيجة من الصفر.'))init()};
- $('start').onclick=()=>{$('intro').style.display='none'};
+ $('start').onclick=()=>{startAudio();$('intro').style.display='none'};
+ $('audioToggle').onclick=()=>{audioEnabled=!audioEnabled;$('audioToggle').textContent=audioEnabled?'🔊 الصوت':'🔇 الصوت';$('audioToggle').setAttribute('aria-pressed',String(audioEnabled));if(audioEnabled)startAudio();else{if(musicTimer){clearInterval(musicTimer);musicTimer=null}if(masterGain&&audioContext)masterGain.gain.setTargetAtTime(0,audioContext.currentTime,.04)}};
  $('again').onclick=init;
  $('how').onclick=()=>{$('intro').style.display='flex'};
  init()
