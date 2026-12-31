@@ -7,3 +7,15 @@
 عنوان مقترح للمتجر: **مكعبو - لعبة المكعبات**
 
 توفر الاسم في Google Play ومعرّف التطبيق (`applicationId`) يحتاجان إلى التحقق والحجز من خلال Play Console قبل النشر.
+
+## تجهيز تطبيق أندرويد
+
+معرّف التطبيق الحالي: `com.a70091088create.makaabo`. ثبّته قبل إنشاء التطبيق في Play Console؛ تغييره بعد النشر غير ممكن عملياً.
+
+1. ثبّت Node.js وAndroid Studio مع Android SDK.
+2. شغّل `npm install`.
+3. شغّل `npm run android:sync` لنسخ اللعبة ومزامنتها مع مشروع أندرويد.
+4. شغّل `npm run android:open` لفتح المشروع في Android Studio.
+5. من Android Studio أنشئ **Signed Android App Bundle (AAB)** للاختبار والنشر.
+
+إضافة AdMob وتجهيز بيانات الخصوصية وسياسات المتجر خطوة لاحقة؛ هذا المشروع لا يحتوي إعلانات حالياً.
